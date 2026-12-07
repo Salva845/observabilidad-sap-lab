@@ -1,0 +1,41 @@
+{
+  "servidores": ["app-a", "app-b", "app-c", "app-d", "app-e", "app-f"],
+  "servidor_lento": "app-c",
+  "factor_lentitud": 7.8,
+  "retraso_minutos": 5,
+
+  "discos": {
+    "/interfase": 96.3,
+    "/usr/sap/trans": 86.0,
+    "/hana/data": 71.0,
+    "/sapmnt": 40.0
+  },
+  "rangos_numeracion": {
+    "SOCIOS_NEGOCIO": 100,
+    "IMPRESION": 88,
+    "FACTURAS_ENTRADA": 78.5,
+    "PEDIDOS_VENTA": 35
+  },
+  "certificado": "*.tienda-demo.mx",
+  "certificado_dias": 49,
+
+  "hana_memoria": 78,
+  "hana_servicios_caidos": [],
+
+  "rum": {
+    "RFC": [275000, 473],
+    "SAP GUI": [19900, 1300],
+    "Fiori": [8200, 950],
+    "Web Dynpro": [53, 4500]
+  },
+  "idocs": [
+    {"tipo": "MATMAS", "direccion": "entrada", "estado": "error", "cantidad": 1},
+    {"tipo": "INFREC", "direccion": "entrada", "estado": "error", "cantidad": 2},
+    {"tipo": "MATMAS", "direccion": "entrada", "estado": "correcto", "cantidad": 24},
+    {"tipo": "ORDERS", "direccion": "salida", "estado": "correcto", "cantidad": 114}
+  ],
+  "excepciones": {
+    "ABAP Runtime": 2,
+    "Interfaces": 0
+  }
+}

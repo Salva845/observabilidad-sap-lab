@@ -1,0 +1,151 @@
+// =====================================================================
+// Grafana Alloy: lee la API (simulada) de SAP Cloud ALM y manda las
+// métricas a Prometheus.
+//
+//   mock-sap (API)  -->  Alloy (este archivo)  -->  Prometheus  -->  Grafana
+//
+// Interfaz de Alloy para ver si cada consulta funciona: http://localhost:12345
+// =====================================================================
+
+// ---------------------------------------------------------------------
+// 1) Salud de los sistemas (provider=hm), cada minuto.
+//    Cada "target" es una consulta distinta a la API.
+//    Las etiquetas que empiezan con __param_ se vuelven parámetros de la URL:
+//    __param_provider = "hm"  ->  ...?provider=hm
+// ---------------------------------------------------------------------
+prometheus.scrape "sap_salud" {
+  job_name        = "sap-cloud-alm"
+  metrics_path    = "/api/calm-metrics/v1/metrics"
+  scrape_interval = "1m"
+  scrape_timeout  = "30s"
+
+  targets = [
+    // Servidor de aplicación S4D: valores
+    {
+      "__address__"       = "mock-sap:8080",
+      "consulta"          = "s4d_valor",
+      "__param_provider"  = "hm",
+      "__param_format"    = "text",
+      "__param_metrics"   = "measure:value",
+      "__param_serviceId" = "0a1b2c3d-1111-4aaa-8bbb-000000000001",
+    },
+    // Servidor de aplicación S4D: semáforo de SAP (rojo / amarillo / verde)
+    {
+      "__address__"       = "mock-sap:8080",
+      "consulta"          = "s4d_semaforo",
+      "__param_provider"  = "hm",
+      "__param_format"    = "text",
+      "__param_metrics"   = "measure:okStatus,measure:warningStatus,measure:criticalStatus",
+      "__param_serviceId" = "0a1b2c3d-1111-4aaa-8bbb-000000000001",
+    },
+    // Base de datos HANA: valores
+    {
+      "__address__"       = "mock-sap:8080",
+      "consulta"          = "hana_valor",
+      "__param_provider"  = "hm",
+      "__param_format"    = "text",
+      "__param_metrics"   = "measure:value",
+      "__param_serviceId" = "0a1b2c3d-2222-4aaa-8bbb-000000000002",
+    },
+    // Base de datos HANA: semáforo de SAP
+    {
+      "__address__"       = "mock-sap:8080",
+      "consulta"          = "hana_semaforo",
+      "__param_provider"  = "hm",
+      "__param_format"    = "text",
+      "__param_metrics"   = "measure:okStatus,measure:warningStatus,measure:criticalStatus",
+      "__param_serviceId" = "0a1b2c3d-2222-4aaa-8bbb-000000000002",
+    },
+  ]
+
+  // Con la API real se agrega la autenticación OAuth2 de SAP BTP:
+  // oauth2 {
+  //   client_id     = "<client id del service key>"
+  //   client_secret = "<client secret del service key>"
+  //   token_url     = "https://<subcuenta>.authentication.<region>.hana.ondemand.com/oauth/token"
+  // }
+  // y __address__ apunta a <region>.alm.cloud.sap con scheme = "https".
+
+  forward_to = [prometheus.relabel.sap.receiver]
+}
+
+// ---------------------------------------------------------------------
+// 2) Usuarios, interfaces y excepciones: SAP los entrega resumidos por hora.
+//    resolution=H y preserveTimeStamp=false (sin marca de tiempo).
+// ---------------------------------------------------------------------
+prometheus.scrape "sap_horario" {
+  job_name        = "sap-cloud-alm"
+  metrics_path    = "/api/calm-metrics/v1/metrics"
+  scrape_interval = "5m"
+  scrape_timeout  = "30s"
+
+  targets = [
+    {
+      "__address__"               = "mock-sap:8080",
+      "consulta"                  = "usuarios_rum",
+      "__param_provider"          = "rum",
+      "__param_format"            = "text",
+      "__param_metrics"           = "measure:counter,measure:responseTime",
+      "__param_resolution"        = "H",
+      "__param_preserveTimeStamp" = "false",
+    },
+    {
+      "__address__"               = "mock-sap:8080",
+      "consulta"                  = "interfaces_idoc",
+      "__param_provider"          = "idoc",
+      "__param_format"            = "text",
+      "__param_metrics"           = "measure:counter",
+      "__param_resolution"        = "H",
+      "__param_preserveTimeStamp" = "false",
+    },
+    {
+      "__address__"               = "mock-sap:8080",
+      "consulta"                  = "excepciones_exm",
+      "__param_provider"          = "exm",
+      "__param_format"            = "text",
+      "__param_metrics"           = "measure:counter",
+      "__param_resolution"        = "H",
+      "__param_preserveTimeStamp" = "false",
+    },
+  ]
+
+  forward_to = [prometheus.relabel.sap.receiver]
+}
+
+// ---------------------------------------------------------------------
+// 3) Ajustes antes de guardar (relabel).
+// ---------------------------------------------------------------------
+prometheus.relabel "sap" {
+  // Prefijo para reconocer las métricas de SAP: hm_xxx -> sap_calm_hm_xxx
+  rule {
+    source_labels = ["__name__"]
+    regex         = "((hm|rum|idoc|exm)_.+)"
+    target_label  = "__name__"
+    replacement   = "sap_calm_$1"
+  }
+
+  // Etiqueta fija para identificar el origen
+  rule {
+    target_label = "entorno"
+    replacement  = "laboratorio"
+  }
+
+  // EJERCICIO 5: normalizar el nombre del servidor a minúsculas.
+  // Quita las dos barras de las 4 líneas siguientes y guarda el archivo.
+  // rule {
+  //   source_labels = ["host"]
+  //   target_label  = "host"
+  //   action        = "lowercase"
+  // }
+
+  forward_to = [prometheus.remote_write.local.receiver]
+}
+
+// ---------------------------------------------------------------------
+// 4) Envío a Prometheus (en producción sería Grafana Cloud u otro destino).
+// ---------------------------------------------------------------------
+prometheus.remote_write "local" {
+  endpoint {
+    url = "http://prometheus:9090/api/v1/write"
+  }
+}

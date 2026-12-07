@@ -1,0 +1,4 @@
+# Prometheus solo guarda lo que le manda Alloy (remote write).
+# No necesita scrapes propios.
+global:
+  scrape_interval: 1m
