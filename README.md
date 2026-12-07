@@ -37,7 +37,7 @@ El flujo es el mismo que en producción, pero en pequeño.
 ## Inicio rápido
 
 ```bash
-git clone <url-de-este-repositorio>
+git clone https://github.com/Salva845/observabilidad-sap-lab.git
 cd observabilidad-sap-lab
 docker compose up -d --build
 ```
